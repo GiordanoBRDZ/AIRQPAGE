@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AirQ Dashboard - Monitoreo + Alertas + GPS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .config-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .config-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-group label {
+            font-weight: 500;
+            color: #4a5568;
+            margin-bottom: 5px;
+        }
+
+        .input-group input {
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e53e3e;
+        }
+
+        .status-indicator.connected {
+            background: #38a169;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Alertas generales */
+        .alert-banner {
+            background: linear-gradient(135deg, #fed7d7, #f56565);
+            color: #742a2a;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            animation: alertBlink 1s infinite;
+        }
+
+        .alert-banner.warning {
+            background: linear-gradient(135deg, #faf089, #f6e05e);
+            color: #744210;
+        }
+
+        .alert-banner.danger {
+            background: linear-gradient(135deg, #fed7d7, #f56565);
+            color: #742a2a;
+        }
+
+        @keyframes alertBlink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.7; }
+        }
+
+        /* Layout principal */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        /* Mapa */
+        .map-section {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .map-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2d3748;
+        }
+
+        #map {
+            width: 100%;
+            height: 400px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+        }
+
+        /* Panel de nodos */
+        .nodes-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-height: 450px;
+            overflow-y: auto;
+        }
+
+        .nodes-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2d3748;
+        }
+
+        /* Tarjetas de nodos */
+        .nodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .node-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border-left: 5px solid #667eea;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .node-card.warning {
+            border-left-color: #f6e05e;
+            background: linear-gradient(135deg, #fffef7, #fefcbf);
+        }
+
+        .node-card.danger {
+            border-left-color: #f56565;
+            background: linear-gradient(135deg, #fffafa, #fed7d7);
+            animation: dangerPulse 2s infinite;
+        }
+
+        @keyframes dangerPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .node-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .node-id {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .alert-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .alert-badge.safe {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .alert-badge.warning {
+            background: #faf089;
+            color: #744210;
+        }
+
+        .alert-badge.danger {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .last-update {
+            font-size: 0.8rem;
+            color: #718096;
+            margin-top: 5px;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .metric {
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #f8f9ff, #e8f4fd);
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 3px;
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            color: #4a5568;
+            font-weight: 500;
+        }
+
+        /* Colores de sensores */
+        .temperature { background: linear-gradient(135deg, #fed7d7, #feb2b2); }
+        .humidity { background: linear-gradient(135deg, #bee3f8, #90cdf4); }
+        .co2 { background: linear-gradient(135deg, #c6f6d5, #9ae6b4); }
+        .co { background: linear-gradient(135deg, #fbb6ce, #f687b3); }
+        .h2s { background: linear-gradient(135deg, #faf089, #f6e05e); }
+        .nh3 { background: linear-gradient(135deg, #c3dafe, #a3bffa); }
+
+        /* Alertas en métricas */
+        .metric.alert-warning {
+            border: 2px solid #f6e05e;
+            background: linear-gradient(135deg, #faf089, #f6e05e);
+        }
+
+        .metric.alert-danger {
+            border: 2px solid #f56565;
+            background: linear-gradient(135deg, #fed7d7, #f56565);
+            animation: metricPulse 1s infinite;
+        }
+
+        @keyframes metricPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .gps-section {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+        }
+
+        .gps-coords {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #2d3748;
+            font-family: monospace;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .config-row {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .nodes-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌍 AirQ Dashboard</h1>
+            <p>Monitoreo en tiempo real con alertas de gases tóxicos y geolocalización</p>
+        </div>
+
+        <!-- Banner de alerta general -->
+        <div id="alertBanner" class="alert-banner">
+            <strong>⚠️ ALERTA DE GASES TÓXICOS:</strong>
+            <span id="alertMessage">Niveles peligrosos detectados en uno o más nodos</span>
+        </div>
+
+        <!-- Configuración -->
+        <div class="config-section">
+            <div class="config-row">
+                <div class="input-group">
+                    <label for="apiUrl">URL del API</label>
+                    <input type="text" id="apiUrl" value="" placeholder="http://tu-servidor:8000">
+                </div>
+                <div class="input-group">
+                    <label for="apiKey">API Key</label>
+                    <input type="password" id="apiKey" value="K2x9$Fz7p!mQ83tY#A4rLoCD">
+                </div>
+                <button class="btn" onclick="connectAPI()">Conectar</button>
+            </div>
+            <div class="status">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span id="statusText">Desconectado</span>
+            </div>
+        </div>
+
+        <!-- Layout principal: Mapa + Panel de nodos -->
+        <div class="main-layout">
+            <!-- Mapa -->
+            <div class="map-section">
+                <div class="map-title">📍 Ubicación de Nodos</div>
+                <div id="map"></div>
+            </div>
+
+            <!-- Panel de nodos compacto -->
+            <div class="nodes-panel">
+                <div class="nodes-title">📡 Nodos Activos</div>
+                <div id="nodesList"></div>
+            </div>
+        </div>
+
+        <!-- Tarjetas detalladas de nodos -->
+        <div id="loadingMessage" class="loading" style="display: none;">
+            Cargando datos de los nodos...
+        </div>
+
+        <div id="errorMessage" class="error" style="display: none;"></div>
+
+        <div id="nodesContainer" class="nodes-grid"></div>
+
+        <div id="emptyState" class="empty-state">
+            <h3>📡 Sin datos de nodos</h3>
+            <p>Configura tu API y conecta para ver el monitoreo en tiempo real</p>
+        </div>
+    </div>
+
+    <!-- Google Maps API -->
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw&callback=initMap"></script>
+
+    <script>
+        let apiUrl = '';
+        let apiKey = '';
+        let connected = false;
+        let refreshInterval = null;
+        let map = null;
+        let markers = {};
+        let currentReadings = [];
+
+        // Niveles de alerta
+        const ALERT_LEVELS = {
+            0: { name: 'Seguro', class: 'safe', color: '#38a169' },
+            1: { name: 'Advertencia', class: 'warning', color: '#f6e05e' },
+            2: { name: 'Peligro', class: 'danger', color: '#f56565' }
+        };
+
+        // Umbrales de gases tóxicos
+        const THRESHOLDS = {
+            co: { warning: 35, danger: 100 },
+            co2: { warning: 1000, danger: 5000 },
+            h2s: { warning: 10, danger: 20 },
+            nh3: { warning: 25, danger: 50 }
+        };
+
+        function initMap() {
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 10,
+                center: { lat: 18.4861, lng: -69.9312 }, // República Dominicana
+                styles: [
+                    {
+                        featureType: 'poi',
+                        elementType: 'labels',
+                        stylers: [{ visibility: 'off' }]
+                    }
+                ]
+            });
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        function updateStatus(isConnected, message = '') {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            
+            connected = isConnected;
+            
+            if (isConnected) {
+                indicator.classList.add('connected');
+                statusText.textContent = message || 'Conectado';
+            } else {
+                indicator.classList.remove('connected');
+                statusText.textContent = message || 'Desconectado';
+            }
+        }
+
+        async function connectAPI() {
+            apiUrl = document.getElementById('apiUrl').value.trim();
+            apiKey = document.getElementById('apiKey').value.trim();
+            
+            if (!apiUrl || !apiKey) {
+                showError('Por favor ingresa la URL del API y la API Key');
+                return;
+            }
+
+            if (!apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
+                apiUrl = 'http://' + apiUrl;
+            }
+            if (apiUrl.endsWith('/')) {
+                apiUrl = apiUrl.slice(0, -1);
+            }
+
+            try {
+                const response = await fetch(`${apiUrl}/debug`, {
+                    headers: { 'X-API-Key': apiKey }
+                });
+
+                if (response.ok) {
+                    updateStatus(true, 'Conectado');
+                    await loadReadings();
+                    
+                    if (refreshInterval) clearInterval(refreshInterval);
+                    refreshInterval = setInterval(loadReadings, 15000); // 15 segundos
+                } else {
+                    throw new Error(`Error ${response.status}`);
+                }
+            } catch (error) {
+                updateStatus(false, 'Error de conexión');
+                showError(`No se pudo conectar: ${error.message}`);
+            }
+        }
+
+        async function loadReadings() {
+            if (!connected || !apiUrl || !apiKey) return;
+
+            const loadingDiv = document.getElementById('loadingMessage');
+            const emptyState = document.getElementById('emptyState');
+
+            try {
+                loadingDiv.style.display = 'block';
+                
+                const response = await fetch(`${apiUrl}/readings`, {
+                    headers: {
+                        'X-API-Key': apiKey,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Error ${response.status}`);
+                }
+
+                const readings = await response.json();
+                loadingDiv.style.display = 'none';
+
+                if (readings.length === 0) {
+                    document.getElementById('nodesContainer').innerHTML = '';
+                    document.getElementById('nodesList').innerHTML = '<p>Sin nodos activos</p>';
+                    emptyState.style.display = 'block';
+                    return;
+                }
+
+                emptyState.style.display = 'none';
+                currentReadings = readings;
+                processReadings(readings);
+
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                showError(`Error al cargar datos: ${error.message}`);
+                updateStatus(false, 'Error de conexión');
+            }
+        }
+
+        function calculateAlertLevel(reading) {
+            let maxLevel = 0;
+            
+            if (reading.co >= THRESHOLDS.co.danger || 
+                reading.co2 >= THRESHOLDS.co2.danger ||
+                reading.h2s >= THRESHOLDS.h2s.danger ||
+                reading.nh3 >= THRESHOLDS.nh3.danger) {
+                maxLevel = 2;
+            } else if (reading.co >= THRESHOLDS.co.warning || 
+                       reading.co2 >= THRESHOLDS.co2.warning ||
+                       reading.h2s >= THRESHOLDS.h2s.warning ||
+                       reading.nh3 >= THRESHOLDS.nh3.warning) {
+                maxLevel = 1;
+            }
+            
+            return maxLevel;
+        }
+
+        function processReadings(readings) {
+            // Agrupar por nodo y obtener la lectura más reciente
+            const nodeMap = {};
+            readings.forEach(reading => {
+                // Calcular nivel de alerta si no viene del servidor
+                if (reading.alert_level === null || reading.alert_level === undefined) {
+                    reading.alert_level = calculateAlertLevel(reading);
+                }
+                
+                if (!nodeMap[reading.node_id] || 
+                    new Date(reading.timestamp) > new Date(nodeMap[reading.node_id].timestamp)) {
+                    nodeMap[reading.node_id] = reading;
+                }
+            });
+
+            const latestReadings = Object.values(nodeMap);
+            
+            updateAlertBanner(latestReadings);
+            updateMap(latestReadings);
+            updateNodesList(latestReadings);
+            displayDetailedCards(latestReadings);
+        }
+
+        function updateAlertBanner(readings) {
+            const banner = document.getElementById('alertBanner');
+            const message = document.getElementById('alertMessage');
+            
+            const dangerNodes = readings.filter(r => r.alert_level === 2);
+            const warningNodes = readings.filter(r => r.alert_level === 1);
+            
+            if (dangerNodes.length > 0) {
+                banner.className = 'alert-banner danger';
+                banner.style.display = 'block';
+                message.textContent = `¡PELIGRO! ${dangerNodes.length} nodo(s) con niveles críticos de gases tóxicos`;
+            } else if (warningNodes.length > 0) {
+                banner.className = 'alert-banner warning';
+                banner.style.display = 'block';
+                message.textContent = `⚠️ Advertencia: ${warningNodes.length} nodo(s) con niveles elevados`;
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        function updateMap(readings) {
+            if (!map) return;
+
+            // Limpiar marcadores existentes
+            Object.values(markers).forEach(marker => marker.setMap(null));
+            markers = {};
+
+            readings.forEach(reading => {
+                if (reading.lat && reading.lon) {
+                    const alertInfo = ALERT_LEVELS[reading.alert_level] || ALERT_LEVELS[0];
+                    
+                    const marker = new google.maps.Marker({
+                        position: { lat: reading.lat, lng: reading.lon },
+                        map: map,
+                        title: reading.node_id,
+                        icon: {
+                            path: google.maps.SymbolPath.CIRCLE,
+                            scale: 12,
+                            fillColor: alertInfo.color,
+                            fillOpacity: 0.8,
+                            strokeColor: '#fff',
+                            strokeWeight: 2
+                        }
+                    });
+
+                    const infoWindow = new google.maps.InfoWindow({
+                        content: `
+                            <div>
+                                <h3>${reading.node_id}</h3>
+                                <p><strong>Estado:</strong> ${alertInfo.name}</p>
+                                <p><strong>CO₂:</strong> ${reading.co2 || 'N/A'} ppm</p>
+                                <p><strong>CO:</strong> ${reading.co || 'N/A'} ppm</p>
+                                <p><strong>Temp:</strong> ${reading.temperature || 'N/A'}°C</p>
+                                <p><strong>Actualizado:</strong> ${getTimeAgo(new Date(reading.timestamp))}</p>
+                            </div>
+                        `
+                    });
+
+                    marker.addListener('click', () => {
+                        infoWindow.open(map, marker);
+                    });
+
+                    markers[reading.node_id] = marker;
+                }
+            });
+
+            // Ajustar vista del mapa
+            if (readings.length > 0 && readings.some(r => r.lat && r.lon)) {
+                const bounds = new google.maps.LatLngBounds();
+                readings.forEach(reading => {
+                    if (reading.lat && reading.lon) {
+                        bounds.extend({ lat: reading.lat, lng: reading.lon });
+                    }
+                });
+                map.fitBounds(bounds);
+            }
+        }
+
+        function updateNodesList(readings) {
+            const nodesList = document.getElementById('nodesList');
+            
+            nodesList.innerHTML = readings.map(reading => {
+                const alertInfo = ALERT_LEVELS[reading.alert_level] || ALERT_LEVELS[0];
+                const timeAgo = getTimeAgo(new Date(reading.timestamp));
+                
+                return `
+                    <div style="padding: 10px; margin-bottom: 10px; border-left: 4px solid ${alertInfo.color}; background: #f8f9fa; border-radius: 5px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>${reading.node_id}</strong>
+                            <span class="alert-badge ${alertInfo.class}">${alertInfo.name}</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: #666; margin-top: 5px;">
+                            CO₂: ${reading.co2 || 'N/A'} | CO: ${reading.co || 'N/A'} | ${timeAgo}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function displayDetailedCards(readings) {
+            const container = document.getElementById('nodesContainer');
+            
+            container.innerHTML = readings.map(reading => {
+                const alertInfo = ALERT_LEVELS[reading.alert_level] || ALERT_LEVELS[0];
+                const timeAgo = getTimeAgo(new Date(reading.timestamp));
+                
+                let metricsHtml = '';
+                
+                // Temperatura y humedad
+                if (reading.temperature !== null && reading.temperature !== undefined) {
+                    metricsHtml += `
+                        <div class="metric temperature">
+                            <div class="metric-value">${reading.temperature.toFixed(1)}</div>
+                            <div class="metric-label">Temperatura °C</div>
+                        </div>`;
+                }
+                if (reading.humidity !== null && reading.humidity !== undefined) {
+                    metricsHtml += `
+                        <div class="metric humidity">
+                            <div class="metric-value">${reading.humidity.toFixed(1)}</div>
+                            <div class="metric-label">Humedad %</div>
+                        </div>`;
+                }
+                
+                // CO₂
+                if (reading.co2 !== null && reading.co2 !== undefined) {
+                    const co2Alert = reading.co2 >= THRESHOLDS.co2.danger ? 'alert-danger' : 
+                                    reading.co2 >= THRESHOLDS.co2.warning ? 'alert-warning' : '';
+                    metricsHtml += `
+                        <div class="metric co2 ${co2Alert}" style="grid-column: 1 / -1;">
+                            <div class="metric-value">${reading.co2.toFixed(0)}</div>
+                            <div class="metric-label">CO₂ ppm</div>
+                        </div>`;
+                }
+                
+                // Gases tóxicos
+                if (reading.co !== null && reading.co !== undefined) {
+                    const coAlert = reading.co >= THRESHOLDS.co.danger ? 'alert-danger' : 
+                                   reading.co >= THRESHOLDS.co.warning ? 'alert-warning' : '';
+                    metricsHtml += `
+                        <div class="metric co ${coAlert}">
+                            <div class="metric-value">${reading.co.toFixed(1)}</div>
+                            <div class="metric-label">CO ppm</div>
+                        </div>`;
+                }
+                if (reading.h2s !== null && reading.h2s !== undefined) {
+                    const h2sAlert = reading.h2s >= THRESHOLDS.h2s.danger ? 'alert-danger' : 
+                                    reading.h2s >= THRESHOLDS.h2s.warning ? 'alert-warning' : '';
+                    metricsHtml += `
+                        <div class="metric h2s ${h2sAlert}">
+                            <div class="metric-value">${reading.h2s.toFixed(1)}</div>
+                            <div class="metric-label">H₂S ppm</div>
+                        </div>`;
+                }
+                if (reading.nh3 !== null && reading.nh3 !== undefined) {
+                    const nh3Alert = reading.nh3 >= THRESHOLDS.nh3.danger ? 'alert-danger' : 
+                                    reading.nh3 >= THRESHOLDS.nh3.warning ? 'alert-warning' : '';
+                    metricsHtml += `
+                        <div class="metric nh3 ${nh3Alert}">
+                            <div class="metric-value">${reading.nh3.toFixed(1)}</div>
+                            <div class="metric-label">NH₃ ppm</div>
+                        </div>`;
+                }
+                
+                // GPS
+                let gpsHtml = '';
+                if (reading.lat !== null && reading.lat !== undefined && 
+                    reading.lon !== null && reading.lon !== undefined) {
+                    gpsHtml = `
+                        <div class="gps-section">
+                            <div class="gps-coords">📍 ${reading.lat.toFixed(6)}, ${reading.lon.toFixed(6)}</div>
+                            <div style="font-size: 0.8rem; color: #666; margin-top: 5px;">
+                                <a href="https://maps.google.com/?q=${reading.lat},${reading.lon}" target="_blank" style="color: #667eea; text-decoration: none;">
+                                    Ver en Google Maps →
+                                </a>
+                            </div>
+                        </div>`;
+                }
+                
+                return `
+                    <div class="node-card ${alertInfo.class}">
+                        <div class="node-header">
+                            <div>
+                                <div class="node-id">📡 ${reading.node_id}</div>
+                                <div class="last-update">${timeAgo}</div>
+                            </div>
+                            <div class="alert-badge ${alertInfo.class}">${alertInfo.name}</div>
+                        </div>
+                        <div class="metrics">
+                            ${metricsHtml}
+                        </div>
+                        ${gpsHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getTimeAgo(timestamp) {
+            const now = new Date();
+            const diff = now - timestamp;
+            const minutes = Math.floor(diff / 60000);
+            const hours = Math.floor(minutes / 60);
+            const days = Math.floor(hours / 24);
+
+            if (minutes < 1) return 'Ahora';
+            if (minutes < 60) return `${minutes}m`;
+            if (hours < 24) return `${hours}h`;
+            return `${days}d`;
+        }
+
+        // Auto-conectar si hay valores
+        window.addEventListener('load', () => {
+            const urlInput = document.getElementById('apiUrl');
+            const keyInput = document.getElementById('apiKey');
+            
+            if (urlInput.value && keyInput.value) {
+                connectAPI();
+            }
+        });
+
+        // Inicializar mapa cuando esté listo
+        window.initMap = initMap;
+    </script>
+</body>
+</html>
